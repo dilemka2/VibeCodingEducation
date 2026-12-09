@@ -10,20 +10,15 @@
 .ring-card{display:grid;justify-items:center;grid-template-columns:1fr}.ring-card svg,.ring-inner{grid-area:1/1}.ring-inner{position:static;transform:none;align-self:center;margin-bottom:20px}.ring-card h3,.ring-card small{grid-column:1}
 
 /* Survey navigation spacing */
-.survey-card > .survey-options + .actions {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  justify-content: space-between;
-  gap: 12px;
-}
-@media (max-width: 480px) {
-  .survey-card > .survey-options + .actions {
+.survey-card .survey-options + .actions {
     margin-top: 24px;
-    padding-top: 16px;
-  }
-  .survey-card > .survey-options + .actions > button {
-    flex: 1 1 0;
-    min-width: 0;
-  }
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    justify-content: space-between;
+}
+@media (max-width: 760px) {
+    .survey-card .survey-options + .actions {
+        margin-top: 20px;
+        padding-top: 16px;
+    }
 }
