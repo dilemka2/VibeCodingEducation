@@ -6,3 +6,6 @@ data/
 *.db-*
 .env
 *.zip
+
+.idea/
+*.sqlite*

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 from typing import Literal
 from content import MODULES, BANK, POST_BANK
 from content_en import MODULES_EN, PRE_EN, POST_EN
@@ -133,10 +133,11 @@ from survey import QUESTIONS
 class SurveySubmission(BaseModel):
     token: str=Field(min_length=24,max_length=100,pattern=r'^[a-zA-Z0-9_-]+$')
     consent: bool
-    answers: dict[str,int]
+    answers: dict[str,StrictInt]
 
 def survey_table(c):
     c.execute('CREATE TABLE IF NOT EXISTS surveys_v4 (token TEXT PRIMARY KEY, answers TEXT NOT NULL)')
+    c.execute('CREATE TABLE IF NOT EXISTS survey_dates (token TEXT PRIMARY KEY, day TEXT NOT NULL)')
 
 @app.get('/api/survey')
 def survey_questions(lang:Literal['uk','en']='uk'):
@@ -148,24 +149,31 @@ def survey_submit(x:SurveySubmission):
     if set(x.answers)!={q[0] for q in QUESTIONS} or any(not 0<=x.answers[q[0]]<len(q[3]) for q in QUESTIONS): raise HTTPException(422,'Invalid survey answers')
     with db() as c:
         survey_table(c)
+        inserted=c.execute('INSERT OR IGNORE INTO surveys_v4 VALUES (?,?)',(x.token,json.dumps(x.answers))).rowcount
+        if inserted:
+            c.execute("INSERT INTO survey_dates VALUES (?,date('now'))",(x.token,))
         old=c.execute('SELECT answers FROM surveys_v4 WHERE token=?',(x.token,)).fetchone()
         if old and json.loads(old[0])!=x.answers: raise HTTPException(409,'Survey already submitted')
-        if not old: c.execute('INSERT INTO surveys_v4 VALUES (?,?)',(x.token,json.dumps(x.answers)))
+
     return {'saved':True}
 
 @app.delete('/api/survey/{token}')
 def survey_delete(token:str):
     with db() as c:
-        survey_table(c); c.execute('DELETE FROM surveys_v4 WHERE token=?',(token,))
+        survey_table(c); c.execute('DELETE FROM survey_dates WHERE token=?',(token,)); c.execute('DELETE FROM surveys_v4 WHERE token=?',(token,))
     return {'deleted':True}
 
 @app.get('/api/survey-stats')
 def survey_stats(group:Literal['all','students']='all'):
     with db() as c:
-        survey_table(c); rows=[json.loads(r[0]) for r in c.execute('SELECT answers FROM surveys_v4')]
-    if group=='students': rows=[r for r in rows if r['role'] in (0,1)]
+        survey_table(c)
+        records=[(json.loads(r[0]),r[1]) for r in c.execute('SELECT answers,day FROM surveys_v4 LEFT JOIN survey_dates USING(token)')]
+    if group=='students': records=[r for r in records if r[0]['role'] in (0,1)]
+    rows=[r for r,day in records]
+    days=[day for r,day in records if day]
     n=len(rows)
-    return {'n':n,'distributions':{k:[sum(r[k]==i for r in rows) for i in range(len(ou))] for k,uk,en,ou,oe in QUESTIONS}}
+    period={'first':min(days,default=None),'last':max(days,default=None),'undated':n-len(days)}
+    return {'n':n,'period':period,'distributions':{k:[sum(r[k]==i for r in rows) for i in range(len(ou))] for k,uk,en,ou,oe in QUESTIONS}}
 
 @app.get('/api/survey-export')
 def survey_export(group:Literal['all','students']='all'):
@@ -173,6 +181,11 @@ def survey_export(group:Literal['all','students']='all'):
     for k,uk,en,ou,oe in QUESTIONS:
         for label,count in zip(oe,s['distributions'][k]): w.writerow([k,label,count,s['n'],round(100*count/s['n'],2) if s['n'] else ''])
     return StreamingResponse(iter(['\ufeff'+out.getvalue()]),media_type='text/csv',headers={'Content-Disposition':'attachment; filename=survey.csv'})
+
+from assessment import register as register_pilot
+register_pilot(app, db)
+from study import register as register_study
+register_study(app, db)
 
 app.mount('/static',StaticFiles(directory=ROOT/'static'),name='static')
 @app.get('/')

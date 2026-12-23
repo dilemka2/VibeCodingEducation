@@ -29,3 +29,25 @@ def test_validation(client):
     p['consent']=True; p['answers']['role']=99
     assert client.post('/api/survey',json=p).status_code==422
     assert client.get('/api/survey-stats').json()['n']==0
+
+def test_legacy_dates(client):
+    import json
+    from app import db
+    old=payload(client)
+    with db() as c:
+        c.execute("CREATE TABLE surveys_v4 (token TEXT PRIMARY KEY, answers TEXT NOT NULL)")
+        c.execute("INSERT INTO surveys_v4 VALUES (?,?)",(old['token'],json.dumps(old['answers'])))
+    assert client.post('/api/survey',json=old).status_code==200
+    new=payload(client,'b'*32,2)
+    assert client.post('/api/survey',json=new).status_code==200
+    period=client.get('/api/survey-stats').json()['period']
+    assert period['undated']==1 and period['first']==period['last'] and period['first']
+    assert client.get('/api/survey-stats?group=students').json()['period']['first'] is None
+    assert client.delete('/api/survey/'+new['token']).status_code==200
+    with db() as c:
+        assert c.execute('SELECT count(*) FROM survey_dates').fetchone()[0]==0
+
+def test_no_boolean_answers(client):
+    data=payload(client)
+    data['answers']['role']=False
+    assert client.post('/api/survey',json=data).status_code==422

@@ -1,4 +1,11 @@
 # VibeCoding Education
+ 
+## V7
+
+Analytics and pilot results include a chart selector, PNG export and a TXT report. The pilot shows means only for groups with at least three completed pairs. The fifth practice case covers a boundary condition. See the footer for the About page. See docs/PILOT.md for the current study protocol.
+
+ 
+[Оновлення 5.1 та збір даних](docs/RELEASE-5.1.md)
 
 [![CI](https://github.com/dilemka2/VibeCodingEducation/actions/workflows/ci.yml/badge.svg)](https://github.com/dilemka2/VibeCodingEducation/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB)
@@ -18,6 +25,8 @@ VibeCoding Education combines interactive learning with an anonymous survey of d
 - **Personal profile:** a concise summary of the participant's self-reported workflow.
 - **Research analytics:** animated charts, aggregate statistics, student-specific filtering, and CSV export.
 - **Research journey:** an interactive overview of the research methodology.
+- **Competency model:** interactive cloud-learning diagram, risk-to-competency matrix, five scenario exercises and Code Review Gate.
+- **Separate pedagogical pilot:** two 9-item forms, randomly assigned study groups, three self-paced learning steps with or without interactive practice, paired analytics and aggregate CSV export.
 - **Bilingual interface:** Ukrainian and English, with light and dark themes.
 
 ## Research context
@@ -28,7 +37,7 @@ The survey investigates AI adoption, code verification habits, and the use of pr
 
 Responses are stored without requiring names or email addresses. A browser-held participant identifier supports withdrawal of a submitted response. Public analytics present aggregate results. Hosting infrastructure may maintain its own access logs.
 
-See [research methodology](docs/RESEARCH.md) for details and limitations.
+See [survey methodology](docs/RESEARCH.md) and [pilot methodology](docs/PILOT.md) for details and limitations. The pilot uses new tables in the existing database and does not replace survey data.
 
 ## Technology stack
 
@@ -97,6 +106,9 @@ The application is available on port 8000. Docker Compose uses a named volume to
 ```text
 .
 ├── app.py                 # FastAPI application and database operations
+├── assessment.py          # Legacy V5–6 protocol
+├── study.py               # V7 protocol
+├── study_bank.py          # Bilingual paired scenarios
 ├── survey.py              # Survey questions and response definitions
 ├── content.py             # Ukrainian educational content
 ├── content_en.py          # English educational content
@@ -137,3 +149,7 @@ The JavaScript syntax check requires Node.js. GitHub Actions runs the automated 
 ## Project status
 
 Developed as an educational research project. The platform supports data collection and analysis; research findings depend on actual participant responses and should be interpreted within the limitations of the sample.
+
+## Pilot assessment
+
+Open `/#diagnostic` to participate and `/#pilot-results` for aggregate data. The header role selector is a navigation mode, not authentication. The public CSV contains paired group summaries; individual paired scores are available only via a server-configured `RESEARCH_EXPORT_KEY`. See [pilot protocol](docs/PILOT.md).
